@@ -15,12 +15,31 @@ services:
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
 
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:latest
+    container_name: mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:///mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --host 0.0.0.0
+      --serve-artifacts
+      --allowed-hosts "*"
+
   consumer:
     build: .
     depends_on:
       - kafka
+      - mlflow
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - mlflow_data:/mlflow
     command: python -m consumer.anomaly_consumer
 
   producer:
@@ -30,3 +49,6 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     command: python -m producer.event_generator
+
+volumes:
+  mlflow_data:
